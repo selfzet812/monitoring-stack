@@ -1,0 +1,33 @@
+---
+global:
+  resolve_timeout: 5m
+route:
+  receiver: "telegram-notifications"
+  group_by: ["alertname", "job"]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 2h
+
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ["instance"]
+
+receivers:
+  - name: "telegram-notifications"
+    telegram_configs:
+      - api_url: "https://api.telegram.org"
+        bot_token_file: "/etc/alertmanager/telegram_token"
+        chat_id: UR_CHAT_ID_HERE
+        send_resolved: true
+        parse_mode: "HTML"
+        message: |
+          {{ if eq .Status "firing" }}🔥 <b>[FIRING] Авария!</b>{{ else }}✅ <b>[RESOLVED] Починено!</b>{{ end }}
+          {{ range .Alerts }}
+          <b>Алерт:</b> {{ .Labels.alertname }} ({{ .Labels.severity }})
+          <b>Узел:</b> <code>{{ .Labels.instance }}</code>
+          <b>Суть:</b> {{ .Annotations.summary }}
+          <b>Детали:</b> {{ .Annotations.description }}
+          {{ end }}

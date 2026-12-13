@@ -1,0 +1,39 @@
+groups:
+  - name: infrastructure_and_app_alerts
+    interval: 15s
+    rules:
+      - alert: HighCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокая загрузка CPU на {{ $labels.instance }}"
+          description: "CPU загружен на {{ printf \"%.1f\" $value }}% уже больше 1 минуты (порог: 80%)"
+
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_sife_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) * 100 < 20
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Заканчивается диск на  {{ $labels.instance }}"
+          description: "На разделе / осталось всего {{ printf \"%.1f\" $value }}% свободного места (порог: <  20%)"
+
+      - alert: InstanceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Сервис {{ $labels.job }} ({{ $labels.instance }}) НЕДОСТУПЕН" 
+          description: "Prometheus не может собрать ментрики с {{ $labels.instance }} дольше 30 секунд"
+
+      - alert: WebDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Сайт {{ $labels.instance }} упал" 
+          description: "Внешняя HTTP-проверка Blackbox не получает 2xx товет от {{ $labels.instance }}"
